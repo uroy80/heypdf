@@ -6,7 +6,7 @@ with `available: false` and a reason; nothing else changes.
 | image | what | talks to | interface |
 |---|---|---|---|
 | `heypdf-docs` | LibreOffice (one-shot `soffice` per job), OCRmyPDF + Tesseract, Ghostscript, qpdf/pikepdf | the app only (`docs-net`, internal + isolated gateway) | HTTP :8080 — `POST /v1/{office_to_pdf,pdf_to_pptx,ocr,compress,pdfa,repair}`, `GET /healthz`, `GET /v1/capabilities` |
-| `heypdf-renderer` | Playwright 1.63.0 + chromium-headless-shell (sandbox on, seccomp profile) | egress only (`render-sbx`) | Unix socket `/run/renderer/r.sock` on a shared volume — `POST /v1/render`, `GET /healthz` |
+| `heypdf-renderer` | Playwright 1.65.3 + chromium-headless-shell (sandbox on, seccomp profile) | egress only (`render-sbx`) | Unix socket `/run/renderer/r.sock` on a shared volume — `POST /v1/render`, `GET /healthz` |
 | `heypdf-egress` | stdlib-only policy proxy: resolve once, check every IP, connect to the vetted IP | renderer + internet | :3128 deny, :3129 control (`GET /healthz`; slots need `X-Egress-Secret`), :3130+ one port per render slot |
 
 App side: `app/clients/docs.py` (`HEYP_DOCS_URL`, e.g. `http://docs:8080`), `app/clients/renderer.py`

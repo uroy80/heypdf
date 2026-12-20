@@ -8,10 +8,10 @@ uvloop==0.23.0 ; sys_platform != "win32" and sys_platform != "cygwin" and platfo
 httptools==0.9.0
 python-multipart==0.0.32
 # --- images in (JPG → PDF, Scan to PDF, signature and stamp images) ----------------------------------
-pillow==12.3.0
-pillow-heif==1.8.1
+pillow==13.0.0
+pillow-heif==1.9.0
 numpy==2.5.4
-opencv-python-headless==5.0.0.93  # Scan to PDF (page detection, perspective), Compare PDF (visual diff)
+opencv-python-headless==5.1.0.95  # Scan to PDF (page detection, perspective), Compare PDF (visual diff)
 resvg-py==0.5.0          # SVG → raster (MIT); always called with an explicit size cap + bundled fonts
 rawpy==0.27.1            # camera RAW (LibRaw, LGPL/CDDL)
 psd-tools==1.23.0        # 16/32-bit PSD + PSB (Pillow handles 8-bit composites)

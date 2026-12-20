@@ -5,7 +5,7 @@
 # FROM line lets Dependabot propose digest bumps. To pick up Debian/Python security fixes by hand:
 # `scripts/lock.sh --base` prints the current digest of python:3.12-slim-trixie; paste it below, rebuild, and run
 # scripts/smoke.sh.
-FROM python:3.12.15-slim-trixie@sha256:a6e34c598f2467ed0e9a8d349809fcd8b5c603269512df273a0bb1784edc11b1 AS pybase
+FROM python:3.12.16-slim-trixie@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 AS pybase
 
 # --- base: runtime deps from the fully pinned, hash-checked lock -------------------------------------
 FROM pybase AS base

@@ -5,7 +5,7 @@
 # scripts, emoji, CJK). No xvfb, no mesa/llvm. Playwright is pinned >= 14 days old (requirements.txt).
 # Run with: read-only rootfs, cap_drop ALL, no-new-privileges, seccomp=services/seccomp/chromium-userns.json and
 # HEYP_RENDER_CHROMIUM_SANDBOX=1 (Chromium's own sandbox), on an internal network shared only with heypdf-egress.
-ARG PYTHON_IMAGE=python:3.12.15-slim-trixie@sha256:a6e34c598f2467ed0e9a8d349809fcd8b5c603269512df273a0bb1784edc11b1
+ARG PYTHON_IMAGE=python:3.12.16-slim-trixie@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
 FROM ${PYTHON_IMAGE} AS base
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PIP_ROOT_USER_ACTION=ignore PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
