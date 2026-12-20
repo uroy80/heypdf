@@ -2,7 +2,7 @@
 # Targets: test (`docker build --target test`: unit + in-process proxy tests) | runtime (default, last).
 # Runs non-root on a read-only rootfs with no capabilities; it is the ONLY container of the render stack with a
 # route out (network egress-wan), and it shares render-sbx (internal, isolated) with the renderer only.
-ARG PYTHON_IMAGE=python:3.12.15-slim-trixie@sha256:a6e34c598f2467ed0e9a8d349809fcd8b5c603269512df273a0bb1784edc11b1
+ARG PYTHON_IMAGE=python:3.12.16-slim-trixie@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14
 FROM ${PYTHON_IMAGE} AS base
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PIP_ROOT_USER_ACTION=ignore

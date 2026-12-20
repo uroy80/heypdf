@@ -256,7 +256,7 @@ def test_playwright_is_pinned_and_hash_locked():
     req = (ROOT / "services/renderer/requirements.txt").read_text()
     lock = (ROOT / "services/renderer/requirements.lock").read_text()
     pin = re.search(r"^playwright==(\d+\.\d+\.\d+)$", req, re.M).group(1)
-    assert pin == "1.63.0"  # released 2026-09-15 (>= 14 days); 1.64.0 becomes eligible on 2026-10-27
+    assert pin == "1.65.3"  # released 2026-12-01 (>= 14 days)
     assert f"playwright=={pin} \\" in lock and lock.count("--hash=sha256:") > 20
 
 

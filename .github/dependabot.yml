@@ -5,7 +5,7 @@
 #   hash-locked *.lock files. The "Relock" workflow (relock.yml) regenerates the locks on its PRs.
 #   Transitive packages in the locks are covered by the weekly image scan (ci.yml) instead.
 # - docker: Dependabot only sees FROM lines with a literal image, e.g.
-#     FROM python:3.12.15-slim-trixie@sha256:… AS pybase
+#     FROM python:3.12.16-slim-trixie@sha256:… AS pybase
 #   (not FROM ${PYTHON_IMAGE}); it then bumps tag and digest together. Python minor/major bumps are ignored.
 # - cooldown: wait before proposing a brand-new release (most hijacked releases are pulled within days). pip waits
 #   14 days because the Relock workflow resolves with the same 14-day cutoff (scripts/lock.sh, HEYP_LOCK_CUTOFF);
