@@ -1,0 +1,15 @@
+# Grype (CI image scan) exceptions. Each entry names one finding, the exact package version, why it cannot reach
+# us, and when it goes. Keep this list empty whenever possible.
+ignore:
+  # ffmpeg 9.0.2 is bundled inside opencv-python-headless 5.1.0.95 (the newest release, 2026-11-17); the fix is in
+  # ffmpeg 9.1, which no OpenCV wheel ships yet. The app never decodes or encodes video: it calls no cv2.VideoCapture
+  # or cv2.VideoWriter, and cv2.imencode/imdecode use OpenCV's own image codecs, not ffmpeg. Pinned to version 9.0.2,
+  # so the exception ends by itself when OpenCV ships a newer ffmpeg (Dependabot proposes it); remove it then.
+  - vulnerability: CVE-2026-135736
+    package:
+      name: ffmpeg
+      version: 9.0.2
+  - vulnerability: CVE-2026-135743
+    package:
+      name: ffmpeg
+      version: 9.0.2
