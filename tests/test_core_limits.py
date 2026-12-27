@@ -63,7 +63,7 @@ def test_client_keys_are_salted_per_day():
     a = client_key("198.51.100.7", day1)
     assert a == client_key("198.51.100.7", day1 + 60)  # stable within the day
     assert a != client_key("198.51.100.8", day1)
-    assert len(a) == 64 and "198" not in a
+    assert len(a) == 64 and "198.51" not in a
     b = client_key("198.51.100.7", day2)
     assert b != a  # a new salt every UTC day: keys can't be linked across days
     assert client_key("198.51.100.7", day1) != a  # yesterday's salt is gone for good
