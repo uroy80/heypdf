@@ -32,6 +32,7 @@ import contextlib
 import dataclasses
 import errno
 import importlib.util
+import io
 import logging
 import math
 import multiprocessing as mp
@@ -44,6 +45,7 @@ import tempfile
 import threading
 import time
 from collections.abc import Callable, Iterator
+from enum import Enum
 from pathlib import Path
 from typing import Any, TypeVar
 
@@ -393,6 +395,39 @@ def _child(conn: Any, fn: Callable[..., Any], args: tuple, kwargs: dict, limits:
         conn.close()
 
 
+# What a child's reply may be built from. The child handles untrusted files, so its reply is untrusted too: a plain
+# ``pickle.loads`` would let a hijacked child run any function in this process, outside every limit above.
+_REPLY_BUILTINS = frozenset({"bytearray", "complex", "dict", "frozenset", "list", "range", "set", "slice", "tuple"})
+_REPLY_GLOBALS = frozenset({
+    ("app.core.errors", "_restore"), ("app.pdf.errors", "_rebuild"), ("collections", "OrderedDict"),
+    ("collections", "defaultdict"),
+    ("datetime", "date"), ("datetime", "datetime"), ("datetime", "timedelta"), ("datetime", "timezone"),
+    ("decimal", "Decimal"), ("fractions", "Fraction"), ("pathlib", "PosixPath"), ("pathlib", "PurePosixPath"),
+    ("numpy", "dtype"), ("numpy", "ndarray"), ("numpy._core.multiarray", "_reconstruct"),
+    ("numpy._core.multiarray", "scalar"), ("numpy._core.numeric", "_frombuffer"),
+})
+
+
+class _ReplyUnpickler(pickle.Unpickler):
+    """Rebuilds plain data, numpy arrays, exceptions, and this app's dataclasses, named tuples and enums."""
+
+    def find_class(self, module: str, name: str) -> Any:
+        # Only modules that are loaded already: importing one because the child named it would run its code.
+        found = getattr(sys.modules.get(module), name, None) if "." not in name else None
+        allowed = (module, name) in _REPLY_GLOBALS or (module == "builtins" and name in _REPLY_BUILTINS)
+        if not allowed and isinstance(found, type):
+            data = dataclasses.is_dataclass(found) or issubclass(found, Enum) or (
+                issubclass(found, tuple) and hasattr(found, "_fields"))
+            allowed = issubclass(found, BaseException) or (module.startswith("app.") and data)
+        if found is None or not allowed:
+            raise pickle.UnpicklingError(f"a sandbox reply may not use {module}.{name}")
+        return found
+
+
+def _loads(blob: bytes) -> Any:
+    return _ReplyUnpickler(io.BytesIO(blob)).load()
+
+
 def _pack_error(exc: BaseException) -> tuple[bytes | None, dict[str, Any]]:
     status = getattr(exc, "status", None)
     detail = getattr(exc, "detail", None)
@@ -401,7 +436,7 @@ def _pack_error(exc: BaseException) -> tuple[bytes | None, dict[str, Any]]:
             "trace": safe_traceback(exc)}
     try:
         blob = pickle.dumps(exc)
-        pickle.loads(blob)  # make sure the parent can rebuild it (custom __init__ signatures may not)
+        _loads(blob)  # make sure the parent can rebuild it (custom __init__ signatures may not)
     except Exception:
         blob = None
     return blob, info
@@ -423,7 +458,7 @@ def _raise_error(blob: bytes | None, info: dict[str, Any], mem_mb: int) -> None:
         raise SandboxMemoryError(mem_mb)
     if blob is not None:
         try:
-            exc = pickle.loads(blob)
+            exc = _loads(blob)
         except Exception:
             exc = None
         if isinstance(exc, BaseException):
@@ -474,6 +509,23 @@ def run_isolated(fn: Callable[..., T], *args: Any, timeout_s: float, mem_mb: int
             shutil.rmtree(private_tmp, ignore_errors=True)
 
 
+def _receive(receiver: Any, proc: Any, deadline: float) -> tuple:
+    """The child's reply. Reading blocks until the whole message is there, so a child that stops half-way is killed
+    at the deadline (the read then ends with EOFError)."""
+    watchdog = threading.Timer(max(0.0, deadline - time.monotonic()), _kill, (proc,))
+    watchdog.daemon = True
+    watchdog.start()
+    try:
+        reply = _loads(receiver.recv_bytes())
+    finally:
+        watchdog.cancel()
+    if not (isinstance(reply, tuple) and len(reply) in (2, 3) and reply[0] in ("ok", "err")):
+        raise pickle.UnpicklingError("malformed sandbox reply")
+    if reply[0] == "err" and not (len(reply) == 3 and isinstance(reply[2], dict)):
+        raise pickle.UnpicklingError("malformed sandbox error")
+    return reply
+
+
 def _run(fn: Callable[..., T], args: tuple, kwargs: dict, limits: dict[str, int], policy: dict[str, Any], *,
          timeout: float, cpu: int, mem: int, cancel: Callable[[], None] | None) -> T:
     started = time.monotonic()
@@ -502,10 +554,11 @@ def _run(fn: Callable[..., T], args: tuple, kwargs: dict, limits: dict[str, int]
             while True:
                 if receiver.poll(POLL_SECONDS):
                     try:
-                        message = receiver.recv()
+                        message = _receive(receiver, proc, deadline)
                     except (EOFError, OSError):
                         message = None
-                    except Exception:  # the parent can't unpickle the result
+                    except Exception as exc:  # the parent can't (or won't) unpickle the result
+                        log.warning("sandbox reply refused: %s", exc)
                         message = ("err", None, {"type": "UnpicklingError", "unpicklable": True})
                     break
                 if not proc.is_alive():

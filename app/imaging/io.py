@@ -28,6 +28,8 @@ from xml.etree import ElementTree as ET
 import numpy as np
 from PIL import ExifTags, Image, ImageCms, features
 
+from app.core.markup import skip_markup_comments
+
 
 __all__ = [
     "FEATURES", "ImageError", "Loaded", "register_plugins", "max_pixels", "load", "preview", "sniff", "probe_size",
@@ -479,9 +481,9 @@ def _decode(im: Image.Image, head: bytes, *, frames: int | None = None) -> Loade
 
 # ------------------------------------------------------------------ inputs: sniffing
 _TIFF_MAGIC = (b"II*\x00", b"MM\x00*")
-_SVG_RE = re.compile(
-    r"^\s*(?:<\?xml[^>]{0,400}\?>\s*)?(?:<!--.*?-->\s*)*(?:<!DOCTYPE[^\[>]{0,400}(?:\[.*?\])?\s*>\s*)?"
-    r"(?:<!--.*?-->\s*)*<(?:[A-Za-z_][\w.-]*:)?svg[\s>/]", re.DOTALL)
+_XML_DECL_RE = re.compile(r"<\?xml[^>]{0,400}\?>")
+_DOCTYPE_RE = re.compile(r"<!DOCTYPE[^\[>]{0,400}")
+_SVG_TAG_RE = re.compile(r"<(?:[A-Za-z_][\w.-]*:)?svg[\s>/]")
 _RAW_MAKES = (("NIKON", "nef"), ("SONY", "arw"), ("PENTAX", "pef"), ("RICOH", "pef"), ("SAMSUNG", "srw"),
               ("CANON", "cr2"), ("OLYMPUS", "orf"), ("OM DIGITAL", "orf"), ("PANASONIC", "rw2"), ("LEICA", "rw2"),
               ("FUJIFILM", "raf"))
@@ -580,6 +582,42 @@ def sniff(head: bytes) -> str | None:
     return "svg" if _looks_like_svg(head) else None
 
 
+def _svg_root(text: str) -> bool:
+    """True when ``text`` starts with an SVG root element (after an XML declaration, comments and a doctype)."""
+    pos = len(text) - len(text.lstrip())
+    if decl := _XML_DECL_RE.match(text, pos):
+        pos = decl.end()
+    pos = skip_markup_comments(text, pos)
+    if pos >= 0 and (doctype := _DOCTYPE_RE.match(text, pos)):
+        pos = doctype.end()
+        if text.startswith("[", pos):  # internal subset: up to the "]" that closes the doctype
+            closing = re.compile(r"\]\s*>").search(text, pos)
+            if closing is None:
+                return False
+            pos = closing.end()
+        elif text.startswith(">", pos):
+            pos += 1
+        else:
+            return False
+        pos = skip_markup_comments(text, pos)
+    return pos >= 0 and _SVG_TAG_RE.match(text, pos) is not None
+
+
+def _drop_css_urls(css: str, *, active_only: bool) -> str:
+    """``css`` with ``url(...)`` references replaced by ``none``: all but same-document ``#id`` ones, or, with
+    ``active_only``, just script URLs. One pass; an unclosed ``url(`` runs to the end, as browsers read it."""
+    out: list[str] = []
+    pos = 0
+    while found := _CSS_URL_OPEN.search(css, pos):
+        close = css.find(")", found.end())
+        end = len(css) if close < 0 else close + 1
+        target = css[found.end():len(css) if close < 0 else close].strip().strip("'\"").strip()
+        drop = target[:11].lower().startswith(("javascript:", "vbscript:")) if active_only else target[:1] != "#"
+        out += (css[pos:found.start()], "none" if drop else css[found.start():end])
+        pos = end
+    return "".join(out) + css[pos:]
+
+
 def _looks_like_svg(data: bytes) -> bool:
     if data[:3] == b"\xef\xbb\xbf":
         data = data[3:]
@@ -587,7 +625,7 @@ def _looks_like_svg(data: bytes) -> bool:
     if not stripped.startswith(b"<"):
         return False
     text = data[:8192].decode("utf-8", "replace")
-    return _SVG_RE.match(text) is not None
+    return _svg_root(text)
 
 
 def probe_size(source: str | bytes | BinaryIO) -> tuple[int, int] | None:
@@ -647,11 +685,11 @@ _SAFE_DATA_URI = re.compile(r"^\s*data:image/(?:png|jpeg|jpg|gif|webp);base64,",
 _DROP_ELEMENTS = frozenset({"script", "foreignObject", "iframe", "embed", "object", "audio", "video", "handler",
                             "listener"})
 _CSS_IMPORT = re.compile(r"@import[^;]*;?", re.IGNORECASE)
-_CSS_FONT_FACE = re.compile(r"@font-face\s*\{[^}]*\}", re.IGNORECASE)
-_CSS_URL = re.compile(r"url\(\s*(['\"]?)(?!#)[^)]*\1\s*\)", re.IGNORECASE)
+_CSS_FONT_FACE = re.compile(r"@font-face\s*+\{[^{}]*+\}", re.IGNORECASE)
+_CSS_URL_OPEN = re.compile(r"url\(", re.IGNORECASE)
 _UNIT_PX = {"": 1.0, "px": 1.0, "pt": 96 / 72, "pc": 16.0, "mm": 96 / 25.4, "cm": 96 / 2.54, "in": 96.0,
             "em": 16.0, "ex": 8.0}
-_LENGTH_RE = re.compile(r"^\s*([+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)\s*(px|pt|pc|mm|cm|in|em|ex|%)?\s*$")
+_LENGTH_RE = re.compile(r"^\s*+([+-]?(?:\d++(?:\.\d*+)?|\.\d++)(?:[eE][+-]?\d++)?)\s*+(px|pt|pc|mm|cm|in|em|ex|%)?\s*+$")
 ET.register_namespace("", _SVG_NS)
 ET.register_namespace("xlink", _XLINK_NS)
 
@@ -676,7 +714,6 @@ def _local(tag: Any) -> str:
 
 
 _ACTIVE_URL = re.compile(r"^\s*(?:javascript|vbscript|data:(?!image/(?:png|jpeg|jpg|gif|webp)[;,]))", re.IGNORECASE)
-_CSS_ACTIVE_URL = re.compile(r"url\(\s*(['\"]?)\s*(?:javascript|vbscript):[^)]*\1\s*\)", re.IGNORECASE)
 
 # resvg falls back to a SERIF face when none of the named families is installed, while browsers fall back
 # to their sans default, so design-tool exports ("Arial", "Helvetica", "Roboto" without a generic) would
@@ -771,7 +808,7 @@ def sanitize_svg(data: bytes | str, *, keep_links: bool = False) -> str:
             elif local.startswith("on") or name == "{http://www.w3.org/XML/1998/namespace}base":
                 del elem.attrib[name]
             elif "url(" in value.lower():
-                elem.attrib[name] = _CSS_ACTIVE_URL.sub("none", value) if keep_links else _CSS_URL.sub("none", value)
+                elem.attrib[name] = _drop_css_urls(value, active_only=keep_links)
             elif _ACTIVE_URL.match(value) and local in ("src", "action", "formaction", "values", "to", "from", "by"):
                 del elem.attrib[name]
         if not keep_links:
@@ -782,10 +819,10 @@ def sanitize_svg(data: bytes | str, *, keep_links: bool = False) -> str:
                 continue
             if _local(child.tag) == "style" and child.text:
                 if keep_links:
-                    child.text = _CSS_ACTIVE_URL.sub("none", child.text)
+                    child.text = _drop_css_urls(child.text, active_only=True)
                 else:
                     child.text = _fix_css_fonts(
-                        _CSS_URL.sub("none", _CSS_FONT_FACE.sub("", _CSS_IMPORT.sub("", child.text))))
+                        _drop_css_urls(_CSS_FONT_FACE.sub("", _CSS_IMPORT.sub("", child.text)), active_only=False))
             stack.append((child, depth + 1))
     if not keep_links:
         _point_script_text(root)
@@ -855,7 +892,7 @@ SVG_MAX_OCTAVES = 4
 SVG_MAX_FILTER_USES = 20_000      # filtered elements; beyond this the SVG is refused outright
 _FE_FREE = frozenset({"feMergeNode", "feFuncR", "feFuncG", "feFuncB", "feFuncA", "feDistantLight", "fePointLight",
                       "feSpotLight"})
-_FILTER_REF = re.compile(r"url\(\s*['\"]?#([^'\")\s]+)['\"]?\s*\)")
+_FILTER_REF = re.compile(r"url\(\s*+['\"]?+#([^'\"()\s]++)['\"]?+\s*+\)")
 _CSS_FILTER_DECL = re.compile(r"(?<![\w-])filter\s*:\s*([^;}]*)", re.IGNORECASE)
 _NOT_RENDERED = frozenset({"defs", "symbol", "clipPath", "mask", "pattern", "marker", "linearGradient",
                            "radialGradient", "filter"})

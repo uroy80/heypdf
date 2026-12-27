@@ -346,7 +346,7 @@ class FileStore:
             pass  # deleted meanwhile; nothing to record
 
     def exists(self, file_id: str) -> bool:
-        return is_valid_id(file_id) and (self.root / file_id / META_NAME).is_file()
+        return is_valid_id(file_id) and (self._dir(file_id) / META_NAME).is_file()
 
     def delete(self, file_id: str) -> bool:
         """Remove an upload and its cached decode. Returns False if it did not exist."""
@@ -479,8 +479,8 @@ class FileStore:
         Renaming first means a concurrent ``write_aux`` can no longer create files in it, and a
         concurrent ``load``/pipeline cache put that re-checks ``exists`` afterwards drops its entry.
         """
-        directory = self.root / file_id
-        tomb = self.root / f"{TOMBSTONE_PREFIX}{file_id}-{uuid.uuid4().hex[:8]}"
+        directory = self._dir(file_id)
+        tomb = self.root / f"{TOMBSTONE_PREFIX}{directory.name}-{uuid.uuid4().hex[:8]}"
         try:
             os.rename(directory, tomb)
         except FileNotFoundError:
@@ -496,7 +496,12 @@ class FileStore:
     def _dir(self, file_id: str) -> Path:
         if not is_valid_id(file_id):
             raise NotFound()
-        return self.root / file_id
+        # Belt and braces behind the id check: the resolved path must be a direct child of the store.
+        root = os.path.normpath(self.root)
+        path = os.path.normpath(os.path.join(root, file_id))
+        if not path.startswith(root + os.sep):
+            raise NotFound()
+        return Path(path)
 
     @staticmethod
     def _aux(name: str) -> str:

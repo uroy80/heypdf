@@ -1,6 +1,6 @@
 """Abuse limits for a public deployment (PLAN.md §2.6). On in hosted mode, off locally.
 
-- **Client key** = SHA-256(daily salt ‖ client IP). The salt is random, lives only in memory and rotates
+- **Client key** = SHA-256(daily salt ‖ client IP, or its /64 for IPv6). The salt is random, lives only in memory and rotates
   at 00:00 UTC, so keys can't be linked across days or reversed from a dump of the counters.
 - **Client IP** comes from the socket peer; ``X-Forwarded-For`` is honoured only when the peer is one of
   ``HEYP_TRUSTED_PROXIES`` (and then only up to the first untrusted hop, read right to left).
@@ -120,8 +120,17 @@ def client_key(ip: str, now: float | None = None) -> str:
     return hashlib.sha256(_SALT.current(now) + ip.encode("utf-8", "replace")).hexdigest()
 
 
+def limit_unit(ip: str) -> str:
+    """The address limits are counted by: an IPv4 address, or the /64 of an IPv6 one. A single IPv6 customer gets at
+    least a /64 (2**64 addresses), so counting single addresses would be no limit at all."""
+    parsed = _parse_ip(ip)
+    if isinstance(parsed, ipaddress.IPv6Address):
+        return str(ipaddress.ip_network((int(parsed) >> 64 << 64, 64)))
+    return ip
+
+
 def client_info(request: object, settings: Settings) -> ClientInfo:
-    return ClientInfo(client_key(request_ip(request, settings)))
+    return ClientInfo(client_key(limit_unit(request_ip(request, settings))))
 
 
 # ------------------------------------------------------------------ token buckets

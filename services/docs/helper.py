@@ -213,7 +213,7 @@ def _prefixes(xml: bytes, uris: tuple[bytes, ...]) -> tuple[set[bytes], bool]:
 
 
 def _attr(attrs: bytes, prefixes: set[bytes], local: bytes) -> bytes | None:
-    for m in re.finditer(rb"\s+(?:([A-Za-z_][\w.-]*):)?" + re.escape(local) + rb"\s*=\s*(?:\"([^\"]*)\"|'([^']*)')",
+    for m in re.finditer(rb"(?<!\s)\s++(?:([A-Za-z_][\w.-]*):)?" + re.escape(local) + rb"\s*+=\s*+(?:\"([^\"]*)\"|'([^']*)')",
                          attrs):
         if m.group(1) in prefixes:
             return m.group(2) if m.group(2) is not None else m.group(3)
@@ -240,7 +240,7 @@ def freeze_odf_fields(xml: bytes) -> tuple[bytes, int]:
         if not prefixes:  # only a default namespace: an attribute needs a prefix of its own
             return (b"<" + m.group("qn") + attrs + b' xmlns:heypdftext="' + ODF_TEXT_NS + b'" heypdftext:fixed="true"'
                     + (b"/>" if m.group("close") else b">"))
-        attrs = re.sub(rb"\s+(?:" + alt + rb"):fixed\s*=\s*(?:\"[^\"]*\"|'[^']*')", b"", attrs)
+        attrs = re.sub(rb"(?<!\s)\s++(?:" + alt + rb"):fixed\s*+=\s*+(?:\"[^\"]*\"|'[^']*')", b"", attrs)
         attrs = re.sub(rb"(\s(?:" + alt + rb"):display\s*=\s*)(?:\"(full|path)\"|'(full|path)')",
                        lambda d: d.group(1) + (b'"name-and-extension"' if b"full" in (d.group(2) or d.group(3))
                                                else b'"name"'), attrs)

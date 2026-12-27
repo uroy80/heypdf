@@ -11,6 +11,8 @@ import re
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
+
+from app.core.markup import skip_markup_comments
 from typing import Any
 
 HEAD_BYTES = 8192
@@ -52,7 +54,7 @@ _HEIF_BRANDS = {b"heic", b"heix", b"heim", b"heis", b"hevc", b"hevx", b"mif1", b
 _AVIF_BRANDS = {b"avif", b"avis"}
 _BMP_DIB_SIZES = {12, 16, 40, 52, 56, 64, 108, 124}
 _ENCRYPTED_OOXML ="EncryptedPackage".encode("utf-16-le")
-_HTML_RE = re.compile(rb"^\s*(<!--.*?-->\s*)*<(!doctype\s+html|html[\s>]|head[\s>]|body[\s>])", re.I | re.S)
+_HTML_RE = re.compile(rb"<(!doctype\s+html|html[\s>]|head[\s>]|body[\s>])", re.I)
 
 
 class FileKindError(Exception):
@@ -166,6 +168,12 @@ def _strip_bom(head: bytes) -> bytes:
     return head[3:] if head.startswith(b"\xef\xbb\xbf") else head
 
 
+def looks_like_html(text: bytes) -> bool:
+    """True when the first thing after leading whitespace and comments is an HTML start tag or doctype."""
+    pos = skip_markup_comments(text)
+    return pos >= 0 and _HTML_RE.match(text, pos) is not None
+
+
 def sniff(path: str | Path, name: str | None = None) -> Sniffed:
     """Decide a file's kind from its bytes (``name``'s extension only disambiguates)."""
     path = Path(path)
@@ -187,7 +195,7 @@ def sniff(path: str | Path, name: str | None = None) -> Sniffed:
     if head[:5] == b"{\\rtf":
         return Sniffed("office", "rtf", MIME["rtf"])
     text = _strip_bom(head)
-    if _HTML_RE.match(text[:2048]) or (ext in ("html", "htm") and _text_like(head) and text.lstrip()[:1] == b"<"):
+    if looks_like_html(text[:2048]) or (ext in ("html", "htm") and _text_like(head) and text.lstrip()[:1] == b"<"):
         if size > HTML_MAX_BYTES:
             raise FileKindError(413, f"HTML files are limited to {HTML_MAX_BYTES // 2**20} MB")
         return Sniffed("html", "html", MIME["html"])
