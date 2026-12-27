@@ -8,7 +8,7 @@
 FROM python:3.12.16-slim-trixie@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 AS pybase
 
 # --- base: runtime deps from the fully pinned, hash-checked lock -------------------------------------
-FROM pybase AS base
+FROM pybase AS deps
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
@@ -21,7 +21,22 @@ COPY requirements.lock .
 RUN pip install --require-hashes --no-deps -r requirements.lock \
  && pip check \
  && find "$(python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')/numpy" \
-      -depth -type d -name tests -exec rm -rf {} + \
+      -depth -type d -name tests -exec rm -rf {} +
+
+# OpenCV without FFmpeg: the wheel bundles FFmpeg for video files, which this app never opens, and it cannot be updated
+# apart from OpenCV. Inert stand-ins with the same names replace it (see the script).
+FROM deps AS cvstub
+COPY scripts/stub_ffmpeg.sh /tmp/stub_ffmpeg.sh
+RUN apt-get update && apt-get install -y --no-install-recommends gcc libc6-dev \
+ && sh /tmp/stub_ffmpeg.sh /usr/local/lib/python3.12/site-packages /stubs
+
+FROM deps AS base
+COPY --from=cvstub /stubs/ /usr/local/lib/python3.12/site-packages/opencv_python_headless.libs/
+ENV OPENCV_VIDEOIO_PRIORITY_FFMPEG=0
+RUN python -c "import cv2, pathlib; \
+libs = [p for p in pathlib.Path(cv2.__file__).parents[1].glob('opencv_python_headless.libs/lib*') \
+        if p.name[3:].startswith(('av', 'sw', 'vpx')) and 'avif' not in p.name]; \
+assert len(libs) == 6 and all(p.stat().st_size < 100_000 for p in libs), libs; print('OpenCV', cv2.__version__, 'without FFmpeg')" \
  && python -c "import cv2, pymupdf, pikepdf, pillow_heif, pyhanko, rawpy, resvg_py, psd_tools, pdf2docx, openpyxl, \
 img2pdf, anthropic; print('engines load')"
 

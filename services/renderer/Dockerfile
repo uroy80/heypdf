@@ -48,6 +48,8 @@ CMD ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests"]
 
 # --- runtime -----------------------------------------------------------------------------------------------------
 FROM base AS runtime
+# The service never installs packages.
+RUN python -m pip uninstall --yes --quiet pip
 USER renderer
 ENV HOME=/tmp HEYP_RENDER_SOCKET=/run/renderer/r.sock
 VOLUME ["/run/renderer"]

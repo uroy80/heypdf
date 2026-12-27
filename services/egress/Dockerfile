@@ -21,6 +21,8 @@ CMD ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests"]
 
 # --- runtime -----------------------------------------------------------------------------------------------------
 FROM base AS runtime
+# The service never installs packages.
+RUN python -m pip uninstall --yes --quiet pip
 USER egress
 EXPOSE 3128 3129 3130
 HEALTHCHECK --interval=30s --timeout=4s --start-period=5s --start-interval=1s \

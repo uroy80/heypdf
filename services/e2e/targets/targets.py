@@ -117,7 +117,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         for k, v in (extra or {}).items():
-            self.send_header(k, v)
+            self.send_header(k, "".join(str(v).splitlines()))
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)

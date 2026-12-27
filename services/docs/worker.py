@@ -820,7 +820,9 @@ async def run_op(op_name: str, request: Request):
     try:
         op = OPS.get(op_name)
         if op is None:
-            raise DocsError(404, "unknown_op", f"Unknown operation {op_name!r}.")
+            requested, op_name = op_name, "unknown"  # the log names known operations only
+            raise DocsError(404, "unknown_op", f"Unknown operation {requested!r}.")
+        op_name = next(name for name in OPS if name == op_name)
         try:
             form = await request.form(max_files=1, max_fields=4, max_part_size=64 * 1024)
         except _BodyTooLarge:

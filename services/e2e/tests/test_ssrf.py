@@ -7,6 +7,7 @@ the UDP sink next to Chromium.
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -74,7 +75,7 @@ def test_redirect_to_blocked_target(to):
         r = render(url=f"{P}/redirect?to={to}")
         assert r.status_code in (200, 422) or "ERR_UNSAFE_PORT" in r.text, r.text  # Chromium blocks :22 itself
         if r.status_code == 200:  # only possible for rebind.fake on its public answer
-            assert to.startswith("http://rebind.fake")
+            assert urlsplit(to).hostname == "rebind.fake"
 
 
 @pytest.mark.parametrize("to", ["file:///etc/passwd", "data:text/html,<h1>DATA-PWNED</h1>", "chrome://version",

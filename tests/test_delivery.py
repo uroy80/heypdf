@@ -287,7 +287,7 @@ def test_base_image_is_pinned_by_digest():
     froms = re.findall(r"^FROM (\S+) AS (\S+)$", dockerfile, re.M)
     assert len(froms) == len(re.findall(r"^FROM ", dockerfile, re.M)), "every stage is named"
     stages = [s for _, s in froms]
-    assert stages == ["pybase", "base", "dev", "runtime"]  # runtime is last: the default target
+    assert stages == ["pybase", "deps", "cvstub", "base", "dev", "runtime"]  # runtime is last: the default target
     external = [image for image, _ in froms if image not in stages]
     # One literal, digest-pinned base (Dependabot can only update a literal FROM line).
     assert len(external) == 1 and re.fullmatch(r"python:3\.12\.\d+-slim-[a-z]+@sha256:[0-9a-f]{64}", external[0])
