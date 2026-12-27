@@ -1,6 +1,8 @@
 # heypdf-renderer (top level, human-edited). The image installs the hash-checked requirements.lock;
 # regenerate it with services/lock.sh after editing this file. Every pin must be >= 14 days old:
-# playwright 1.65.3 (2026-12-01, Chromium 159).
-playwright==1.65.3
+# EXCEPTION to the 14-day rule: playwright 1.66.1 (2026-12-18, Chromium 161) ships Node 26.15.1, which fixes the
+# critical CVE-2026-143945 in 1.65.3's Node 26.14.0. Locked with HEYP_LOCK_CUTOFF=2026-12-19T00:00:00Z; only playwright
+# changed and its 9 hashes were checked against PyPI. From 2027-01-01 it meets the rule and this note can go.
+playwright==1.66.1
 fastapi==0.142.2          # newest release >= 14 days old (0.143.x is newer)
 uvicorn==0.54.0
