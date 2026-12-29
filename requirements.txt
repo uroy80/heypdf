@@ -1,9 +1,9 @@
 # Runtime dependencies (top level, human-edited). The image installs the fully pinned, hash-checked
 # requirements.lock instead; regenerate it with scripts/lock.sh after editing this file.
-fastapi==0.168.0
+fastapi==0.168.1
 # Plain uvicorn plus the two speed-ups from uvicorn[standard]; its reload/websocket/yaml/dotenv extras
 # are not used by heypdf (dev --reload falls back to StatReload).
-uvicorn==0.56.0
+uvicorn==0.57.0
 uvloop==0.24.0 ; sys_platform != "win32" and sys_platform != "cygwin" and platform_python_implementation != "PyPy"
 httptools==0.9.0
 python-multipart==0.0.34
