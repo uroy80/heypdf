@@ -321,7 +321,7 @@ font and dependency, the unmodified AGPL text.
   commit, accepts only plain `HEYP_*` lines from the `PROD_ENV` secret (never network or identity keys), pulls,
   starts with `--wait`, checks the revision labels and rolls back on failure. Then the public checks: `/api/health`,
   `/`, `/privacy`, and no cookies or `/cdn-cgi/` scripts.
-- **Target**: Hostinger VPS (AlmaLinux 10.1, 4 vCPU / 15 GB, Docker 29.5, Compose v5) shared with heyp and other
+- **Target**: Hostinger VPS (AlmaLinux 10, 4 vCPU / 15 GB, Docker 29.5, Compose v5) shared with heyp and other
   sites; Apache httpd 2.4 owns 80/443 with a Cloudflare Origin certificate; heypdf is `heypdf.edgr.in` →
   127.0.0.1:8181, compose project `heypdf`, its own deploy user, directories, subnets and log directory.
   `deploy/DEPLOY.md` is the runbook; `deploy/bootstrap-vps.sh` prepares the server; `deploy/apache/` holds the vhost.

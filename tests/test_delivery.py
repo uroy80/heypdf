@@ -511,7 +511,7 @@ def test_deploy_wrapper_refuses_network_settings_from_ci():
 
 def test_deploy_docs_cover_the_operator_checklist():
     doc = _read("deploy/DEPLOY.md")
-    for topic in ("Hostinger", "AlmaLinux", "147.93.18.165", "DEPLOY_SSH_KEY", "DEPLOY_KNOWN_HOSTS", "DEPLOY_HOST",
+    for topic in ("Hostinger", "AlmaLinux", "DEPLOY_SSH_KEY", "DEPLOY_KNOWN_HOSTS", "DEPLOY_HOST",
                   "HEYPDF_URL", "PROD_ENV", "rollback", "HEYP_EGRESS_DENY_CIDRS", "HEYP_OPERATOR_NAME",
                   "HEYP_SIBLING_URL", "swap", "HEYP_TRUSTED_PROXIES", "DNS", "Apache", "deploy/apache/",
                   "CF-Connecting-IP", "HEYP_CDN_PROVIDER", "Full (strict)", "Email Address Obfuscation",
@@ -522,15 +522,14 @@ def test_deploy_docs_cover_the_operator_checklist():
     # authoritative.
     assert "delete that line (or the whole `PROD_ENV` secret) and redeploy" in doc
     # The other sites on the server are never touched.
-    for port in ("3000", "4416", "8100"):
-        assert port in doc, port
+    assert "never touched" in doc
 
 
 # --- Apache + Cloudflare on the edgr server ------------------------------------------------------------------
 
 APACHE = ROOT / "deploy" / "apache"
 EDGR_ENV = "deploy/heypdf.env.edgr.example"
-TAKEN_PORTS = {22, 80, 443, 3000, 3100, 4416, 8100, 8180, 65529}  # other services on the edgr server (8180: heyp)
+TAKEN_PORTS = {22, 80, 443, 8180}  # the web server, SSH and heyp on the edgr server
 EDGR_BYTES, EDGR_CPUS = 15 << 30, 4.0
 EDGR_OTHER_SITES_BYTES = 4 << 30
 HEYP_STACK_BYTES = (3584 + 1024 + 128) << 20  # heyp's own production limits on the same server
@@ -738,3 +737,24 @@ def test_deploy_workflow_checks_the_privacy_claims_on_the_public_site():
     assert "for path in / /merge /privacy; do" in step
     # A CDN setting is not the release's fault: only the health check triggers a rollback.
     assert "if: failure() && steps.health.outcome == 'failure'" in deploy
+
+
+def test_deploy_files_name_no_server_address():
+    # The repository is public, and Cloudflare is there to keep the server's address private. It belongs in GitHub's
+    # environment settings and in /etc on the server only.
+    cloudflare = {"cloudflare-ips.inc"}  # Cloudflare's own published ranges
+    well_known = {"1.1.1.1", "192.88.99.0"}  # public DNS resolver, 6to4 relay range
+    files = [p for p in (ROOT / "deploy").rglob("*") if p.is_file()] + sorted(ROOT.glob("*.md"))
+    for path in files:
+        if any(path.name.endswith(name) for name in cloudflare):
+            continue
+        for found in re.findall(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])", path.read_text("utf-8", "replace")):
+            assert found in well_known or not _is_public(found), f"{path.relative_to(ROOT)} contains a public IP address"
+
+
+def _is_public(text: str) -> bool:
+    try:
+        address = ipaddress.ip_address(text)
+    except ValueError:
+        return False
+    return address.is_global and not address.is_multicast

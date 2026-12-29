@@ -21,10 +21,10 @@ VPS: heypdf-deploy ─ commit must be on main ─ compose pull ─ up --wait ─
 
 | | |
 |---|---|
-| Host | Hostinger VPS **147.93.18.165**, AlmaLinux 10.1 x86_64, 4 vCPU / 15 GB RAM |
+| Host | Hostinger VPS, AlmaLinux 10 x86_64 (its address is not in this repository: Cloudflare keeps it private), 4 vCPU / 15 GB RAM |
 | Docker | Docker Engine 29.5 with Compose v5 (≥ 28 / ≥ 2.24 needed: isolated bridge gateways for the internal networks) |
 | Edge | **Apache httpd 2.4 owns 80/443** for every site; **Cloudflare proxies every name**; Cloudflare Origin certificate for `*.edgr.in` at `/etc/ssl/edgr/origin.pem`, `/etc/ssl/edgr/origin.key` (CA: `/etc/ssl/edgr/cloudflare-origin-ca.pem`) |
-| Neighbours — never touched | other sites on **127.0.0.1:3000**, **127.0.0.1:4416**, **127.0.0.1:8100**; heyp (the photo toolbox, project `heyp`) on 127.0.0.1:8180 with subnets 172.31.251–252.0/24 |
+| Neighbours — never touched | other sites on their own loopback ports (list them with `sudo ss -tlnp`); heyp (the photo toolbox, project `heyp`) on 127.0.0.1:8180 with subnets 172.31.251–252.0/24 |
 | heypdf | project `heypdf`, app on **127.0.0.1:8181**, subnets 172.31.253.0/24 (edge), 172.31.254.0/24 (egress-wan), 172.31.255.0/24 (docs-net) and 172.31.250.0/24 (render-sbx), user `heypdf-deploy`, `/srv/heypdf`, `/etc/heypdf`, Apache logs in `/var/log/httpd-heypdf/` |
 | Memory | Limits from `heypdf.env.edgr.example` (ceilings, not reservations): app 3 GB (its `/tmp` with the uploads is RAM and counts here), docs 2 GB, renderer 1 GB, egress 128 MB ≈ 6.1 GB — with heyp's stack (≈ 4.6 GB) and the other sites (≈ 4 GB) under 15 GB. |
 | CPU | Caps: app 2, docs 1.5, renderer 1.5, egress 0.25 — no container can take all four vCPUs. |
@@ -37,7 +37,7 @@ than §10 describes.
 
 ## 2. DNS
 
-In Cloudflare (dashboard → edgr.in → DNS): `A heypdf` → `147.93.18.165`, **Proxied** (orange cloud). Add `AAAA` only
+In Cloudflare (dashboard → edgr.in → DNS): `A heypdf` → the server's IPv4 address, **Proxied** (orange cloud). Add `AAAA` only
 if Apache listens on IPv6. There is no Let's Encrypt on the server: Cloudflare terminates HTTPS for visitors and
 connects to Apache with the Origin certificate (§9).
 
@@ -62,7 +62,7 @@ connects to Apache with the Origin certificate (§9).
 
    | Environment variables | |
    |---|---|
-   | `DEPLOY_HOST` | `147.93.18.165` |
+   | `DEPLOY_HOST` | the server's IPv4 address (hPanel → VPS → Overview) |
    | `DEPLOY_PORT`, `DEPLOY_USER` | only if not `22` / `heypdf-deploy` |
    | `HEYPDF_URL` | `https://heypdf.edgr.in` — checked after each deploy: `/api/health`, `/`, `/privacy`, and that `/`, `/merge` and `/privacy` set no cookie and carry no `/cdn-cgi/` script |
 
@@ -96,7 +96,7 @@ local `heypdf_ci` after storing it.
      | grep -E '172\.31\.(250|25[345])\.' || echo free                          # "free"
    ```
    Another port: change `HEYP_PORT` in `/etc/heypdf/heypdf.env` **and** `Define HEYPDF_PORT` in `zz-heypdf-ssl.conf`
-   (never 3000, 4416, 8100 or heyp's 8180). Other subnets: `HEYP_EDGE_SUBNET`, `HEYP_EGRESS_SUBNET`,
+   (never one that is in use, such as heyp's 8180). Other subnets: `HEYP_EDGE_SUBNET`, `HEYP_EGRESS_SUBNET`,
    `HEYP_DOCS_SUBNET`, `HEYP_RENDER_SUBNET`.
 3. Bootstrap from a checkout:
    ```bash
@@ -124,7 +124,7 @@ local `heypdf_ci` after storing it.
    Overview). If more than one public IP points at the VPS, add each to `HEYP_EGRESS_DENY_CIDRS`.
 5. **Firewall** — hPanel → VPS → Security → **Firewall**: the existing rules for 22/80/443 are all heypdf needs; it
    publishes nothing beyond 127.0.0.1:8181. GitHub-hosted runners have no fixed addresses, so SSH stays open;
-   key-only login plus the forced command is the protection.
+   turn password login off (`PasswordAuthentication no`); key-only login plus the forced command is the protection.
 6. **Apache** — install the heypdf vhosts (§8).
 
 ### 5.1 The visitor's address (trusted proxy)
@@ -235,7 +235,7 @@ where a setting would otherwise change the other sites of the zone):
 
 | Setting | Value | Why |
 |---|---|---|
-| DNS | `A heypdf` → `147.93.18.165`, **Proxied** | heypdf is reached only through Cloudflare. |
+| DNS | `A heypdf` → the server's IPv4 address, **Proxied** | heypdf is reached only through Cloudflare. |
 | SSL/TLS → encryption mode | **Full (strict)** | "Encrypted again between Cloudflare and our server" (`/privacy`); *Flexible* would be plain HTTP to the origin. |
 | Edge Certificates → Always Use HTTPS | On | Port 80 only redirects anyway. HSTS: here **or** in Apache, not both. |
 | Scrape Shield → **Email Address Obfuscation** | **Off** | Otherwise `/privacy` and `/terms`, which print support@edgr.in, get a Cloudflare script under `/cdn-cgi/`. |
