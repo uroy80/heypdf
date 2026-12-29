@@ -739,6 +739,12 @@ def test_deploy_workflow_checks_the_privacy_claims_on_the_public_site():
     assert "if: failure() && steps.health.outcome == 'failure'" in deploy
 
 
+def test_the_deploy_log_masks_the_server_address():
+    # Logs of a public repository are public; GitHub masks secrets in them, not variables.
+    deploy = _read(".github/workflows/deploy.yml")
+    assert "DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}" in deploy and "vars.DEPLOY_HOST" not in deploy
+
+
 def test_deploy_files_name_no_server_address():
     # The repository is public, and Cloudflare is there to keep the server's address private. It belongs in GitHub's
     # environment settings and in /etc on the server only.

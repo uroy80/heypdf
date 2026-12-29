@@ -239,7 +239,7 @@ hostspec=$PUBLIC_HOST
 [ "$port" = 22 ] || hostspec="[$PUBLIC_HOST]:$port"
 echo
 say "done. GitHub → Settings → Environments → production:"
-echo "  variable DEPLOY_HOST        = $PUBLIC_HOST"
+echo "  secret   DEPLOY_HOST        = $PUBLIC_HOST"
 [ "$port" = 22 ] || echo "  variable DEPLOY_PORT        = $port"
 echo "  variable DEPLOY_USER        = $DEPLOY_USER"
 echo "  secret   DEPLOY_KNOWN_HOSTS = (the lines below — compare the fingerprints with: ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub)"

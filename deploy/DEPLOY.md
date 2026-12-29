@@ -58,11 +58,11 @@ connects to Apache with the Origin certificate (§9).
    |---|---|
    | `DEPLOY_SSH_KEY` | the private CI key (§4), whole file |
    | `DEPLOY_KNOWN_HOSTS` | the lines `bootstrap-vps.sh` prints (check the fingerprint first) |
+   | `DEPLOY_HOST` | the server's IPv4 address (hPanel → VPS → Overview); a secret, because the logs of a public repository are public |
    | `PROD_ENV` (optional) | extra `HEYP_*` lines sent with each deploy, e.g. `HEYP_ANTHROPIC_API_KEY=sk-ant-…` to turn the AI tools on. Network and identity keys (`HEYP_TAG`, `HEYP_REVISION`, `HEYP_REGISTRY`, `HEYP_BIND`, `HEYP_PORT`, `HEYP_TRUSTED_PROXIES`, `HEYP_EGRESS_DENY_CIDRS`, the four subnets) are refused: they stay in `/etc/heypdf/heypdf.env`. |
 
    | Environment variables | |
    |---|---|
-   | `DEPLOY_HOST` | the server's IPv4 address (hPanel → VPS → Overview) |
    | `DEPLOY_PORT`, `DEPLOY_USER` | only if not `22` / `heypdf-deploy` |
    | `HEYPDF_URL` | `https://heypdf.edgr.in` — checked after each deploy: `/api/health`, `/`, `/privacy`, and that `/`, `/merge` and `/privacy` set no cookie and carry no `/cdn-cgi/` script |
 
